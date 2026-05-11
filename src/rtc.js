@@ -86,20 +86,20 @@ export class WebRTCHandler {
         this.setupDataChannel();
         const offer = await this.peerConnection.createOffer();
         await this.peerConnection.setLocalDescription(offer);
-        this.onSignal({ type: 'offer', sdp: offer });
+        this.onSignal(offer);
     }
 
     async handleSignal(signal) {
         console.log('[RTC] Handling signal:', signal.type);
         try {
             if (signal.type === 'offer') {
-                await this.peerConnection.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+                await this.peerConnection.setRemoteDescription(new RTCSessionDescription(signal));
                 const answer = await this.peerConnection.createAnswer();
                 await this.peerConnection.setLocalDescription(answer);
-                this.onSignal({ type: 'answer', sdp: answer });
+                this.onSignal(answer);
                 this.processQueuedCandidates();
             } else if (signal.type === 'answer') {
-                await this.peerConnection.setRemoteDescription(new RTCSessionDescription(signal.sdp));
+                await this.peerConnection.setRemoteDescription(new RTCSessionDescription(signal));
                 this.processQueuedCandidates();
             } else if (signal.type === 'candidate') {
                 if (this.peerConnection.remoteDescription) {

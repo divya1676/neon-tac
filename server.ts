@@ -59,6 +59,9 @@ async function startServer() {
     socket.on("disconnecting", () => {
       socket.rooms.forEach(room => {
         if (activeRooms.has(room)) {
+          // Notify others in the room
+          socket.to(room).emit("player-left", socket.id);
+          
           const roomObj = io.sockets.adapter.rooms.get(room);
           // If this is the last person, or if the host leaves, dissolve the room
           if (!roomObj || roomObj.size <= 1) {

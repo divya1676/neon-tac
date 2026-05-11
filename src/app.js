@@ -101,6 +101,11 @@ class NeonApp {
             this.rtc.createOffer();
         });
 
+        this.socket.on('player-left', (id) => {
+            console.log('[NEON] Peer disconnected:', id);
+            this.handleRTCStatus('disconnected');
+        });
+
         this.socket.on('signal', (signal) => {
             console.log('[NEON] Signaling data received:', signal.type);
             this.rtc.handleSignal(signal);
@@ -112,7 +117,7 @@ class NeonApp {
             this.updateStatus('PROTOCOL ERROR: ' + msg);
             // Don't auto-reset immediately, let the user see the error
             setTimeout(() => {
-                this.showScreen('main-screen');
+                this.showScreen('menu-screen');
                 this.updateStatus('READY');
             }, 3000);
         });
@@ -157,7 +162,18 @@ class NeonApp {
             this.showToast('CONNECTING TO SERVER...', 'warning');
             return;
         }
-        const input = document.getElementById('room-input').value.toUpperCase();
+        let input = document.getElementById('room-input').value.trim().toUpperCase();
+        
+        // Handle full URLs pasted into the input
+        if (input.includes('?ROOM=')) {
+            input = input.split('?ROOM=')[1].split('&')[0];
+        } else if (input.includes('/')) {
+            try {
+                const url = new URL(input);
+                input = url.searchParams.get('room')?.toUpperCase();
+            } catch (e) {}
+        }
+
         console.log('[NEON] Attempting to join room:', input);
         if (!input) return;
         
