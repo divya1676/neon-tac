@@ -3,6 +3,7 @@ import { createServer } from "http";
 import { Server } from "socket.io";
 import { createServer as createViteServer } from "vite";
 import path from "path";
+import fs from "fs/promises";
 
 async function startServer() {
   const app = express();
@@ -18,19 +19,20 @@ async function startServer() {
 
   // Signaling logic
   io.on("connection", (socket) => {
-    console.log("User connected:", socket.id);
+    console.log(`[SERVER] User connected: ${socket.id}`);
 
     socket.on("create-room", (roomId) => {
       socket.join(roomId);
-      console.log(`User ${socket.id} created room ${roomId}`);
+      console.log(`[SERVER] Room created: ${roomId} by ${socket.id}`);
     });
 
     socket.on("join-room", (roomId) => {
       const room = io.sockets.adapter.rooms.get(roomId);
+      console.log(`[SERVER] Join request for ${roomId} from ${socket.id}. Room size: ${room ? room.size : 0}`);
       if (room && room.size < 2) {
         socket.join(roomId);
         socket.to(roomId).emit("player-joined", socket.id);
-        console.log(`User ${socket.id} joined room ${roomId}`);
+        console.log(`[SERVER] User ${socket.id} joined room ${roomId}`);
       } else {
         socket.emit("error", "Room is full or doesn't exist");
       }
@@ -41,7 +43,7 @@ async function startServer() {
     });
 
     socket.on("disconnect", () => {
-      console.log("User disconnected:", socket.id);
+      console.log(`[SERVER] User disconnected: ${socket.id}`);
     });
   });
 
@@ -52,6 +54,20 @@ async function startServer() {
       appType: "spa",
     });
     app.use(vite.middlewares);
+    
+    // Explicitly handle index.html for the root and other paths in SPA mode
+    app.get("*", async (req, res, next) => {
+      const url = req.originalUrl;
+      try {
+        let template = await vite.transformIndexHtml(url, 
+          await fs.readFile(path.resolve(process.cwd(), "index.html"), "utf-8")
+        );
+        res.status(200).set({ "Content-Type": "text/html" }).end(template);
+      } catch (e) {
+        vite.ssrFixStacktrace(e as Error);
+        next(e);
+      }
+    });
   } else {
     const distPath = path.join(process.cwd(), "dist");
     app.use(express.static(distPath));

@@ -1,9 +1,13 @@
-import { io } from "socket.io-client";
+import { io } from "https://cdn.socket.io/4.7.5/socket.io.esm.min.js";
 import { WebRTCHandler } from "./rtc.js";
 
 class NeonApp {
     constructor() {
+        console.log('[NEON] App initializing...');
         this.socket = io();
+        this.socket.on('connect', () => console.log('[NEON] Socket connected:', this.socket.id));
+        this.socket.on('connect_error', (err) => console.error('[NEON] Socket connection error:', err));
+        
         this.rtc = null;
         this.roomId = null;
         this.isHost = false;
@@ -42,22 +46,39 @@ class NeonApp {
     }
 
     setupEventListeners() {
-        document.getElementById('create-btn').addEventListener('click', () => this.createRoom());
-        document.getElementById('join-btn').addEventListener('click', () => this.joinRoom());
-        document.getElementById('cancel-btn').addEventListener('click', () => this.resetApp());
-        document.getElementById('copy-btn').addEventListener('click', () => this.copyInviteLink());
-        document.getElementById('audio-toggle').addEventListener('click', () => this.toggleAudio());
-        document.getElementById('restart-btn').addEventListener('click', () => this.requestRestart());
+        const elements = {
+            'create-btn': document.getElementById('create-btn'),
+            'join-btn': document.getElementById('join-btn'),
+            'cancel-btn': document.getElementById('cancel-btn'),
+            'copy-btn': document.getElementById('copy-btn'),
+            'audio-toggle': document.getElementById('audio-toggle'),
+            'restart-btn': document.getElementById('restart-btn'),
+            'chat-input': document.getElementById('chat-input')
+        };
+
+        // Validate all required elements exist
+        for (const [id, el] of Object.entries(elements)) {
+            if (!el) {
+                console.error(`[NEON] Critical element missing: ${id}`);
+                return;
+            }
+        }
+
+        elements['create-btn'].addEventListener('click', () => this.createRoom());
+        elements['join-btn'].addEventListener('click', () => this.joinRoom());
+        elements['cancel-btn'].addEventListener('click', () => this.resetApp());
+        elements['copy-btn'].addEventListener('click', () => this.copyInviteLink());
+        elements['audio-toggle'].addEventListener('click', () => this.toggleAudio());
+        elements['restart-btn'].addEventListener('click', () => this.requestRestart());
 
         document.querySelectorAll('.cell').forEach(cell => {
             cell.addEventListener('click', (e) => this.handleCellClick(e.target.dataset.index));
         });
 
-        const chatInput = document.getElementById('chat-input');
-        chatInput.addEventListener('keypress', (e) => {
+        elements['chat-input'].addEventListener('keypress', (e) => {
             if (e.key === 'Enter') this.sendMessage();
         });
-        chatInput.addEventListener('input', () => this.handleTyping());
+        elements['chat-input'].addEventListener('input', () => this.handleTyping());
 
         document.querySelectorAll('.emoji-btn').forEach(btn => {
             btn.addEventListener('click', () => this.sendEmoji(btn.dataset.emoji));
@@ -82,6 +103,7 @@ class NeonApp {
     }
 
     createRoom() {
+        console.log('[NEON] Creating room...');
         this.roomId = Math.random().toString(36).substring(2, 8).toUpperCase();
         this.isHost = true;
         this.mySymbol = 'X';
@@ -98,6 +120,7 @@ class NeonApp {
 
     joinRoom() {
         const input = document.getElementById('room-input').value.toUpperCase();
+        console.log('[NEON] Attempting to join room:', input);
         if (!input) return;
         
         this.roomId = input;
@@ -356,12 +379,14 @@ class NeonApp {
     }
 
     triggerConfetti() {
-        confetti({
-            particleCount: 150,
-            spread: 70,
-            origin: { y: 0.6 },
-            colors: ['#00f3ff', '#ff00ff', '#ffffff']
-        });
+        if (typeof confetti === 'function') {
+            confetti({
+                particleCount: 150,
+                spread: 70,
+                origin: { y: 0.6 },
+                colors: ['#00f3ff', '#ff00ff', '#ffffff']
+            });
+        }
     }
 
     toggleAudio() {
@@ -386,35 +411,47 @@ class NeonApp {
     }
 
     initParticles() {
-        particlesJS('particles-js', {
-            "particles": {
-                "number": { "value": 80 },
-                "color": { "value": "#ffffff" },
-                "shape": { "type": "circle" },
-                "opacity": { "value": 0.2 },
-                "size": { "value": 1 },
-                "line_linked": { "enable": true, "distance": 150, "color": "#00f3ff", "opacity": 0.1, "width": 1 },
-                "move": { "enable": true, "speed": 1 }
-            }
-        });
+        if (typeof particlesJS !== 'undefined') {
+            particlesJS('particles-js', {
+                "particles": {
+                    "number": { "value": 80 },
+                    "color": { "value": "#ffffff" },
+                    "shape": { "type": "circle" },
+                    "opacity": { "value": 0.2 },
+                    "size": { "value": 1 },
+                    "line_linked": { "enable": true, "distance": 150, "color": "#00f3ff", "opacity": 0.1, "width": 1 },
+                    "move": { "enable": true, "speed": 1 }
+                }
+            });
+        } else {
+            console.warn('[NEON] particlesJS not found, skipping background animation');
+        }
     }
 
     saveHistory(result) {
-        let history = JSON.parse(localStorage.getItem('neon_history') || '[]');
-        history.unshift({ result, date: new Date().toLocaleTimeString() });
-        localStorage.setItem('neon_history', JSON.stringify(history.slice(0, 10)));
-        this.loadHistory();
+        try {
+            let history = JSON.parse(localStorage.getItem('neon_history') || '[]');
+            history.unshift({ result, date: new Date().toLocaleTimeString() });
+            localStorage.setItem('neon_history', JSON.stringify(history.slice(0, 10)));
+            this.loadHistory();
+        } catch (e) {
+            console.warn('[NEON] localStorage access failed:', e);
+        }
     }
 
     loadHistory() {
-        const list = document.getElementById('history-list');
-        const history = JSON.parse(localStorage.getItem('neon_history') || '[]');
-        list.innerHTML = history.map(h => `
-            <div class="history-item">
-                <span class="status ${h.result.toLowerCase()}">${h.result}</span>
-                <span class="date">${h.date}</span>
-            </div>
-        `).join('') || '<p style="opacity:0.3">NO DATA FOUND</p>';
+        try {
+            const list = document.getElementById('history-list');
+            const history = JSON.parse(localStorage.getItem('neon_history') || '[]');
+            list.innerHTML = history.map(h => `
+                <div class="history-item">
+                    <span class="status ${h.result.toLowerCase()}">${h.result}</span>
+                    <span class="date">${h.date}</span>
+                </div>
+            `).join('') || '<p style="opacity:0.3">NO DATA FOUND</p>';
+        } catch (e) {
+            console.warn('[NEON] localStorage access failed:', e);
+        }
     }
 }
 
