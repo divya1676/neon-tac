@@ -20,6 +20,7 @@ class NeonApp {
         this.audioEnabled = true;
         this.pingInterval = null;
         this.typingTimeout = null;
+        this.connectionTimeout = null;
 
         this.initAudio();
         this.setupEventListeners();
@@ -84,13 +85,37 @@ class NeonApp {
             btn.addEventListener('click', () => this.sendEmoji(btn.dataset.emoji));
         });
 
-        this.socket.on('player-joined', (id) => {
+        this.socket.on('room-created', (id) => {
+            console.log('[NEON] Room created successfully:', id);
+            this.updateStatus('WAITING FOR PEER...');
+        });
+
+        this.socket.on('joined-room', (id) => {
+            console.log('[NEON] Joined room successfully:', id);
+            this.updateStatus('SYNCHRONIZING P2P...');
+        });
+
+        this.socket.on('player-joined', (data) => {
+            console.log('[NEON] Peer detected:', data.id);
             this.updateStatus('PEER DETECTED. INITIALIZING RTC...');
             this.rtc.createOffer();
         });
 
-        this.socket.on('signal', (signal) => this.rtc.handleSignal(signal));
-        this.socket.on('error', (msg) => this.showToast(msg, 'danger'));
+        this.socket.on('signal', (signal) => {
+            console.log('[NEON] Signaling data received:', signal.type);
+            this.rtc.handleSignal(signal);
+        });
+
+        this.socket.on('error', (msg) => {
+            console.error('[NEON] Peer protocol error:', msg);
+            this.showToast(msg, 'danger');
+            this.updateStatus('PROTOCOL ERROR: ' + msg);
+            // Don't auto-reset immediately, let the user see the error
+            setTimeout(() => {
+                this.showScreen('main-screen');
+                this.updateStatus('READY');
+            }, 3000);
+        });
     }
 
     checkAutoJoin() {
@@ -98,11 +123,20 @@ class NeonApp {
         const room = params.get('room');
         if (room) {
             document.getElementById('room-input').value = room;
-            this.joinRoom();
+            // Wait for socket to connect before auto-joining
+            if (this.socket.connected) {
+                this.joinRoom();
+            } else {
+                this.socket.once('connect', () => this.joinRoom());
+            }
         }
     }
 
     createRoom() {
+        if (!this.socket.connected) {
+            this.showToast('CONNECTING TO SERVER...', 'warning');
+            return;
+        }
         console.log('[NEON] Creating room...');
         this.roomId = Math.random().toString(36).substring(2, 8).toUpperCase();
         this.isHost = true;
@@ -119,6 +153,10 @@ class NeonApp {
     }
 
     joinRoom() {
+        if (!this.socket.connected) {
+            this.showToast('CONNECTING TO SERVER...', 'warning');
+            return;
+        }
         const input = document.getElementById('room-input').value.toUpperCase();
         console.log('[NEON] Attempting to join room:', input);
         if (!input) return;
@@ -146,7 +184,11 @@ class NeonApp {
     }
 
     handleRTCStatus(status) {
+        console.log(`[NEON] RTC Status Update: ${status}`);
+        
         if (status === 'connected') {
+            clearTimeout(this.connectionTimeout);
+            this.updateStatus('SECURE LINK ESTABLISHED');
             this.playSFX('join');
             this.showScreen('game-screen');
             this.gameActive = true;
@@ -154,10 +196,27 @@ class NeonApp {
             this.updateTurnIndicator();
             this.showToast('LINK ESTABLISHED', 'cyan');
             this.startPing();
+        } else if (status === 'connecting') {
+            this.updateStatus('SYNCHRONIZING P2P...');
+            // Start timeout monitor
+            clearTimeout(this.connectionTimeout);
+            this.connectionTimeout = setTimeout(() => {
+                if (this.gameActive) return;
+                console.warn('[NEON] P2P Protocol hanging, force resetting...');
+                this.updateStatus('PROTOCOL TIMEOUT. RETRYING...');
+                setTimeout(() => this.resetApp(), 2000);
+            }, 15000);
+        } else if (status === 'failed') {
+            clearTimeout(this.connectionTimeout);
+            this.updateStatus('P2P HANDSHAKE FAILED');
+            this.showToast('CONNECTION FAILED. RETRYING...', 'danger');
+            setTimeout(() => this.resetApp(), 3000);
         } else if (status === 'disconnected') {
+            clearTimeout(this.connectionTimeout);
             this.showToast('PEER DISCONNECTED', 'danger');
             this.gameActive = false;
             this.updateTurnIndicator('PEER OFFLINE');
+            this.updateStatus('LINK SEVERED');
             clearInterval(this.pingInterval);
         }
     }

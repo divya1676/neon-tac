@@ -18,28 +18,55 @@ async function startServer() {
   const PORT = 3000;
 
   // Signaling logic
+  const activeRooms = new Map<string, string>(); // roomId -> hostId
+
   io.on("connection", (socket) => {
-    console.log(`[SERVER] User connected: ${socket.id}`);
+    console.log(`[SERVER] Node Link established: ${socket.id} (Network load: ${io.engine.clientsCount})`);
 
     socket.on("create-room", (roomId) => {
       socket.join(roomId);
-      console.log(`[SERVER] Room created: ${roomId} by ${socket.id}`);
+      activeRooms.set(roomId, socket.id);
+      console.log(`[SERVER] Protocol cluster ${roomId} initiated by ${socket.id}`);
+      socket.emit("room-created", roomId);
     });
 
     socket.on("join-room", (roomId) => {
       const room = io.sockets.adapter.rooms.get(roomId);
-      console.log(`[SERVER] Join request for ${roomId} from ${socket.id}. Room size: ${room ? room.size : 0}`);
-      if (room && room.size < 2) {
+      const roomSize = room ? room.size : 0;
+      
+      console.log(`[SERVER] Join request for cluster ${roomId}. Active: ${activeRooms.has(roomId)}, Current bandwidth: ${roomSize}/2`);
+      
+      if (activeRooms.has(roomId) && roomSize === 1) {
         socket.join(roomId);
-        socket.to(roomId).emit("player-joined", socket.id);
-        console.log(`[SERVER] User ${socket.id} joined room ${roomId}`);
+        // Notify the host immediately
+        socket.to(roomId).emit("player-joined", { id: socket.id, roomId });
+        // Confirm to joiner
+        socket.emit("joined-room", roomId);
+        console.log(`[SERVER] Peer ${socket.id} synchronized to cluster ${roomId}`);
+      } else if (roomSize >= 2) {
+        socket.emit("error", "Target cluster is at maximum capacity (2/2)");
       } else {
-        socket.emit("error", "Room is full or doesn't exist");
+        socket.emit("error", "Cluster ID not found or protocol timed out.");
       }
     });
 
     socket.on("signal", ({ roomId, signal }) => {
+      if (!roomId || !signal) return;
+      // High-frequency signaling relay
       socket.to(roomId).emit("signal", signal);
+    });
+
+    socket.on("disconnecting", () => {
+      socket.rooms.forEach(room => {
+        if (activeRooms.has(room)) {
+          const roomObj = io.sockets.adapter.rooms.get(room);
+          // If this is the last person, or if the host leaves, dissolve the room
+          if (!roomObj || roomObj.size <= 1) {
+            activeRooms.delete(room);
+            console.log(`[SERVER] Cluster ${room} dissolved`);
+          }
+        }
+      });
     });
 
     socket.on("disconnect", () => {
