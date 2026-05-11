@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Strike | P2P Tic-Tac-Toe</title>
+    <link rel="stylesheet" href="/src/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Rajdhani:wght@300;500;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div id="particles-js"></div>
+    
+    <div class="app-container">
+        <!-- Main Menu -->
+        <div id="menu-screen" class="screen active">
+            <h1 class="glitch" data-text="NEON STRIKE">NEON STRIKE</h1>
+            <p class="subtitle">MULTI-USER P2P PROTOCOL</p>
+            
+            <div class="menu-actions">
+                <button id="create-btn" class="neon-btn cyan">CREATE CLUSTER</button>
+                <div class="join-box">
+                    <input type="text" id="room-input" placeholder="ENTER CODE" maxlength="6">
+                    <button id="join-btn" class="neon-btn magenta">JOIN LINK</button>
+                </div>
+            </div>
+            
+            <div class="stats-panel glass">
+                <h3>GLOBAL ARCHIVE</h3>
+                <div id="history-list">
+                    <!-- History items injected here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Lobby / Connection Screen -->
+        <div id="lobby-screen" class="screen">
+            <h2 class="cyan-text">INITIALIZING LINK...</h2>
+            <div class="loader"></div>
+            <p id="connection-status">WAITING FOR HANDSHAKE</p>
+            <div class="room-code-display glass">
+                <span class="label">ACCESS CODE:</span>
+                <span id="display-room-code">------</span>
+                <button id="copy-btn" title="Copy Code">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-copy"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                </button>
+            </div>
+            <button id="cancel-btn" class="neon-btn danger">ABORT</button>
+        </div>
+
+        <!-- Game Screen -->
+        <div id="game-screen" class="screen">
+            <div class="game-header">
+                <div class="player-info local glass">
+                    <div class="avatar" id="local-avatar">P1</div>
+                    <div class="name" id="local-name">LOCAL_NODES</div>
+                    <div class="score" id="local-score">0</div>
+                </div>
+                
+                <div class="vs-badge">VS</div>
+                
+                <div class="player-info remote glass">
+                    <div class="score" id="remote-score">0</div>
+                    <div class="name" id="remote-name">REMOTE_NODES</div>
+                    <div class="avatar" id="remote-avatar">P2</div>
+                </div>
+            </div>
+
+            <div id="turn-indicator" class="turn-bar">SYNCHRONIZING...</div>
+
+            <div class="game-board-wrapper">
+                <div id="board" class="board">
+                    <div class="cell" data-index="0"></div>
+                    <div class="cell" data-index="1"></div>
+                    <div class="cell" data-index="2"></div>
+                    <div class="cell" data-index="3"></div>
+                    <div class="cell" data-index="4"></div>
+                    <div class="cell" data-index="5"></div>
+                    <div class="cell" data-index="6"></div>
+                    <div class="cell" data-index="7"></div>
+                    <div class="cell" data-index="8"></div>
+                    <div id="win-line" class="win-line"></div>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button id="restart-btn" class="neon-btn small disabled">RESET MATCH</button>
+                <div class="latency-display glass">
+                    <span id="ping-value">0</span>ms
+                </div>
+                <button id="audio-toggle" class="icon-btn">
+                    <svg id="audio-on-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-volume-2"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                    <svg id="audio-off-icon" class="hidden" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-volume-x"><path d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+                </button>
+            </div>
+
+            <!-- In-game Chat Overlay -->
+            <div class="chat-section glass">
+                <div id="chat-messages" class="messages"></div>
+                <div id="typing-status" class="typing"></div>
+                <div class="chat-input-row">
+                    <input type="text" id="chat-input" placeholder="BROADCAST MESSAGE...">
+                    <div class="emoji-btn-group">
+                        <button class="emoji-btn" data-emoji="🔥">🔥</button>
+                        <button class="emoji-btn" data-emoji="😎">😎</button>
+                        <button class="emoji-btn" data-emoji="⚡">⚡</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notifications -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script type="module" src="/src/app.js"></script>
+</body>
+</html>

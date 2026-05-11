@@ -1,0 +1,6 @@
+{
+  "name": "Neon Strike: P2P Tic-Tac-Toe",
+  "description": "A high-stakes, real-time multiplayer Tic-Tac-Toe game powered by WebRTC. Experience zero-latency gameplay with a futuristic cyberpunk aesthetic, featuring P2P data channels, live chat, and immersive neon visuals.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
